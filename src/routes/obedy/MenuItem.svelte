@@ -2,14 +2,12 @@
 	import { CartItemsStore, type CartItem } from "$lib/stores/store";
 	import { page } from "$app/state";
 	import type { Menu } from "$lib/types/menu";
-	import type { Database } from "$lib/types/database.types";
 	import { ROUTES } from "$lib/constants/routes";
 	import { prefersReducedMotion } from "svelte/motion";
 	import { cubicOut } from "svelte/easing";
 	import { flip } from "svelte/animate";
 	import { menuEnter, menuSlide } from "./menu-motion";
-
-	type Allergen = Database["public"]["Tables"]["allergens"]["Row"];
+	import AllergenNumbers from "./AllergenNumbers.svelte";
 
 	interface Props {
 		menu: Menu;
@@ -34,30 +32,6 @@
 			month: "long",
 			day: "numeric"
 		});
-	}
-
-	function formatAllergens(allergens: (Allergen | null)[]): string {
-		if (!allergens || allergens.length === 0) return "Žádné alergeny";
-
-		// Seřadíme alergeny podle čísla a odfiltrujeme null hodnoty - pouze čísla
-		const sortedAllergens = allergens
-			.filter((a): a is Allergen => a !== null && a.number !== null && a.name !== null)
-			.sort((a, b) => (a.number || 0) - (b.number || 0));
-
-		if (sortedAllergens.length === 0) return "Žádné alergeny";
-
-		// Zobrazíme pouze čísla oddělená čárkami
-		return sortedAllergens.map(a => a.number).join(", ");
-	}
-
-	function getAllergenTooltip(allergens: (Allergen | null)[]): string {
-		if (!allergens || allergens.length === 0) return "";
-
-		return allergens
-			.filter((a): a is Allergen => a !== null && a.number !== null && a.name !== null)
-			.sort((a, b) => (a.number || 0) - (b.number || 0))
-			.map(a => `${a.number}. ${a.name}`)
-			.join("\n");
 	}
 
 	function addToCart(variant: (typeof menu.variants)[0]) {
@@ -93,17 +67,12 @@
 		<p class="p-2 text-sm sm:text-lg">Polévka</p>
 		<div class="mx-2 mb-2 p-2.5 border rounded-2xl border-gray-400 bg-white sm:m-0 sm:p-5">
 			<p class="text-sm leading-snug sm:p-2 sm:text-lg sm:leading-normal">{menu.soup}</p>
-									{#if productsSettings?.showAllergens && menu.allergens && menu.allergens.length > 0}
-				<div class="mt-2 p-2">
-					<p class="text-xs text-gray-600">
-						Alergeny: 
-						<span 
-							title={productsSettings?.showAllergensTooltip ? getAllergenTooltip(menu.allergens) : ''}
-							class="font-medium {productsSettings?.showAllergensTooltip ? 'cursor-help' : ''}">
-							{formatAllergens(menu.allergens)}
-						</span>
-					</p>
-				</div>
+			{#if productsSettings?.showAllergens}
+				<AllergenNumbers
+					allergens={menu.allergens}
+					showTooltip={!!productsSettings?.showAllergensTooltip}
+					class="mt-2 p-2"
+				/>
 			{/if}
 		</div>
 
@@ -134,17 +103,12 @@
 								{/if}
 							</div>
 						</div>
-						{#if productsSettings?.showAllergens && variant.allergens && variant.allergens.length > 0}
-							<div class="mt-1.5 sm:mt-3">
-								<p class="text-xs text-gray-600">
-									Alergeny: 
-									<span 
-										title={productsSettings?.showAllergensTooltip ? getAllergenTooltip(variant.allergens) : ''}
-										class="font-medium {productsSettings?.showAllergensTooltip ? 'cursor-help' : ''}">
-										{formatAllergens(variant.allergens)}
-									</span>
-								</p>
-							</div>
+						{#if productsSettings?.showAllergens}
+							<AllergenNumbers
+								allergens={variant.allergens}
+								showTooltip={!!productsSettings?.showAllergensTooltip}
+								class="mt-1.5 sm:mt-3"
+							/>
 						{/if}
 					</div>
 					{#if !page.data.session}

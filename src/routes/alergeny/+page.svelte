@@ -7,8 +7,7 @@
 
 	let { data }: Props = $props();
 
-	// Definice alergenů
-	const allergens = [
+	const fallbackAllergens = [
 		{
 			id: 1,
 			name: "Obiloviny",
@@ -80,6 +79,16 @@
 			description: "a výrobky z nich"
 		}
 	];
+
+	let allergens = $derived.by(() => {
+		const fromDb = data.allergens ?? [];
+		if (fromDb.length === 0) return fallbackAllergens;
+		return fromDb.map((allergen) => ({
+			id: allergen.number ?? allergen.id,
+			name: allergen.name,
+			description: allergen.describe ?? ""
+		}));
+	});
 
 	// Funkce pro získání barvy alergenu - pro vizuální rozlišení
 	function getAllergenColor(id: number): string {
