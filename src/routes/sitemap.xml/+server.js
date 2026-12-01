@@ -33,7 +33,7 @@ export async function GET() {
 				// Kontaktní a informační stránky
 				priority = "0.8";
 				changefreq = "weekly";
-			} else if (url === "mgr-bc-kamila-forejtova" || url === "mgr-martin-forejt-phd" || url === "olga-bednarova") {
+			} else if (url === "kdo-jsme" || url === "mgr-bc-kamila-forejtova" || url === "mgr-martin-forejt-phd" || url === "olga-bednarova") {
 				// Stránky odborníků - vysoká priorita
 				priority = "0.8";
 				changefreq = "monthly";

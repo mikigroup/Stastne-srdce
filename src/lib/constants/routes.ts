@@ -16,6 +16,7 @@ export const ROUTES = {
 	// Hlavní stránky
 	MAIN: {
 		HOME: '/',
+		KDO_JSME: '/kdo-jsme',
 		PROFILE: '/profile',
 		OBEDY: '/obedy',
 		KOSIK: '/kosik',

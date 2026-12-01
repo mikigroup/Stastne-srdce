@@ -20,6 +20,7 @@
 	import type { GeneralSettings } from '$lib/constants/defaultSettings';
 	import { brandScale } from '$lib/brandColors';
 	import { ROUTES } from "$lib/constants/routes";
+	import { UNIFIED_DEFAULT_SETTINGS } from "$lib/constants/defaultSettings";
 
 	interface Props {
 		data: {
@@ -94,8 +95,12 @@
 	let pagePath = $derived(page.url.pathname === "/" ? "/" : page.url.pathname.replace(/\/$/, ""));
 	let pageEntry = $derived.by(() => {
 		const pages = seoSettings?.pages;
-		if (!pages || typeof pages !== "object") return null;
-		const entry = pages[pagePath];
+		const defaults = UNIFIED_DEFAULT_SETTINGS.seo.pages as Record<
+			string,
+			{ title?: unknown; description?: unknown }
+		>;
+		const saved = pages && typeof pages === "object" ? (pages as Record<string, unknown>)[pagePath] : null;
+		const entry = saved ?? defaults[pagePath];
 		if (!entry || typeof entry !== "object") return null;
 		return entry as { title?: unknown; description?: unknown };
 	});

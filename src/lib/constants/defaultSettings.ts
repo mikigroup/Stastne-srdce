@@ -42,6 +42,7 @@ export const UNIFIED_DEFAULT_SETTINGS = {
     facebookPixelId: '',
     pages: {
       '/': { title: 'Úvod', description: '' },
+      '/kdo-jsme': { title: 'Kdo jsme', description: '' },
       '/obedy': { title: 'Obědy', description: '' },
       '/poradna': { title: 'Dietologická poradna', description: '' },
       '/haccp': { title: 'HACCP', description: '' },

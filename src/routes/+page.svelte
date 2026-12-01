@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { HOME_CARDS, type HomeCard } from "$lib/homeCards";
+
 	interface Props {
 		data: any;
 		params?: Record<string, string>; // Potlačení varování o neznámé prop
@@ -6,8 +8,7 @@
 
 	let { data, params = {} }: Props = $props();
 	let texts = $derived((data.texts ?? []) as any[]);
-
-	let src = "/srdce.png";
+	let cards = $derived((data.cards ?? HOME_CARDS) as HomeCard[]);
 
 	function scrollToInfoKoutek(event: MouseEvent) {
 		const target = document.getElementById("info-koutek");
@@ -37,12 +38,6 @@
 							class="text-3xl font-extrabold leading-8 text-slate-700 lg:text-4xl sm:leading-9 pb-5">
 							Vítejte na stránkách Šťastného srdce
 						</h2>
-						<div class="welcome-appeal">
-							<h3 class="welcome-appeal-title">SBÍRKA PRO PAVLÍKA SKONČILA, VAŠE POMOC POKRAČUJE ❤️</h3>
-							<a href="#info-koutek" class="mt-5 welcome-appeal-link" onclick={scrollToInfoKoutek}>
-								Info koutek&nbsp;→
-							</a>
-						</div>
 					</div>
 					<div class="welcome-news">
 						<h3>Co je nového?</h3>
@@ -53,31 +48,15 @@
 							Nahlédnout do Info koutku&nbsp;→
 						</a>
 					</div>
-					<p class="py-5">
-						Náš tým odborníků:<br>
-						<a href="/mgr-bc-kamila-forejtova" class="!underline">Mgr. Bc. Kamila Forejtová</a>, <a href="/mgr-martin-forejt-phd" class="!underline">Mgr. Martin Forejt Ph.D.</a>,
-						<a href="/olga-bednarova" class="!underline">Olga Bednářová</a> Vám nabízí
+					<p class="welcome-lead">
+						Vaříme, radíme, vzděláváme. A všechno se u nás točí kolem jídla, zdraví a dobré mysli.
 					</p>
-					<ul class="space-y-2">
-  <li class="flex items-start gap-2">
-    <img {src} alt="staste srdce" class="pt-1" width="22" height="22" />
-    <div><a href="/obedy" class="hover:underline"><strong>kvalitní a zdravé obědy</strong></a> </div>
-  </li>
-		 <li class="flex items-start gap-2">
-        <img {src} alt="staste srdce" class="pt-1" width="22" height="22" />
-        <div><strong>odborné poradenství v oblasti výživy a preventivního lékařství</strong></div>
-    </li>
- <li class="flex items-start gap-2">
-        <img {src} alt="staste srdce" class="pt-1" width="22" height="22" />
-        <div><strong>vytvoření systému HACCP pro všechny provozy pracující s potravinami</strong></div>
-    </li>
-		  <li class="flex items-start gap-2">
-        <img {src} alt="staste srdce" class="pt-1" width="22" height="22" />
-        <div><strong>realizace přednášek na různá témata z oblasti výživy</strong></div>
-    </li>
-
-
-</ul>
+					<ul class="welcome-services">
+						<li><a href="/obedy">Zdravé obědy pro vás</a></li>
+						<li><a href="/poradna">Výživové poradenství</a></li>
+						<li><a href="/haccp">Tvorba systémů HACCP</a></li>
+						<li><a href="/prednasky-a-kurzy">Přednášky o výživě a zdravém životním stylu</a></li>
+					</ul>
 
 
 				</div>
@@ -114,6 +93,23 @@
 			</div>
 		</div>
 	</section>
+
+<section class="max-w-screen-xl px-4 mx-auto" aria-label="Co u nás najdete">
+	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+		{#each cards as card (card.position)}
+			<article class="home-card home-card-{card.tone}">
+				<h2>{card.title}</h2>
+				<p class="home-card-body">{card.text}</p>
+				<a
+					href={card.href}
+					class="home-card-link"
+					onclick={card.toInfoKoutek ? scrollToInfoKoutek : undefined}>
+					{card.linkLabel}&nbsp;→
+				</a>
+			</article>
+		{/each}
+	</div>
+</section>
 
 <div class="pt-10 mx-10 mt-10">
 	<hr />
@@ -180,45 +176,6 @@
 	.welcome-head > h2 {
 		margin: 0;
 	}
-	.welcome-appeal {
-		margin: 0;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.75rem;
-		border: 1px solid #fecdd3;
-		border-radius: 0.5rem;
-		background-color: #fff1f2;
-		padding: 1rem 1rem 1.1rem;
-	}
-	.welcome-appeal-title {
-		align-self: stretch;
-		margin: 0;
-		text-align: start;
-		font-size: 1.25rem;
-		font-weight: 700;
-		line-height: 1.3;
-		color: #9f1239;
-	}
-	.welcome-appeal-link {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		max-width: 100%;
-		padding: 0.45rem 1.1rem;
-		border: 1px solid #9f1239;
-		border-radius: 1.5rem;
-		color: #9f1239;
-		font-weight: 700;
-		line-height: 1.35;
-		text-align: center;
-		text-decoration: none;
-		transition: background-color 0.2s ease, color 0.2s ease;
-	}
-	.welcome-appeal-link:hover {
-		background-color: #9f1239;
-		color: #fff;
-	}
 	.welcome-news {
 		margin-top: 1.25rem;
 		border: 1px solid var(--brand-200, #bbf7d0);
@@ -256,6 +213,95 @@
 	}
 	.welcome-news-link:hover {
 		background-color: var(--brand-800, #166534);
+		color: #fff;
+	}
+	.welcome-lead {
+		margin: 1.25rem 0 0;
+		color: #334155;
+		font-size: 1.05rem;
+		line-height: 1.55;
+	}
+	.welcome-services {
+		margin: 0.85rem 0 0;
+		padding-left: 1.15rem;
+		color: #1e293b;
+		line-height: 1.45;
+	}
+	.welcome-services li + li {
+		margin-top: 0.35rem;
+	}
+	.welcome-services a {
+		color: #166534;
+		font-weight: 700;
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+	.welcome-services a:hover {
+		color: #14532d;
+	}
+	.home-card {
+		--card-bg: #fff;
+		--card-border: #e2e8f0;
+		--card-accent: #334155;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		border: 1px solid var(--card-border);
+		border-radius: 0.5rem;
+		background-color: var(--card-bg);
+		padding: 1.15rem 1.2rem 1.25rem;
+	}
+	.home-card-red {
+		--card-bg: #fff1f2;
+		--card-border: #fecdd3;
+		--card-accent: #9f1239;
+	}
+	.home-card-gray {
+		--card-bg: #f8fafc;
+		--card-border: #e2e8f0;
+		--card-accent: #334155;
+	}
+	.home-card-blue {
+		--card-bg: #f0f9ff;
+		--card-border: #bae6fd;
+		--card-accent: #0369a1;
+	}
+	.home-card-yellow {
+		--card-bg: #fefce8;
+		--card-border: #fde68a;
+		--card-accent: #a16207;
+	}
+	.home-card h2 {
+		margin: 0;
+		font-size: 1.35rem;
+		font-weight: 700;
+		line-height: 1.3;
+		color: var(--card-accent);
+	}
+	.home-card-body {
+		margin: 0.55rem 0 0;
+		color: #334155;
+		font-size: 0.98rem;
+		line-height: 1.5;
+	}
+	.home-card-link {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		max-width: 100%;
+		margin-top: 0.95rem;
+		padding: 0.45rem 1.05rem;
+		border: 1px solid var(--card-accent);
+		border-radius: 1.5rem;
+		color: var(--card-accent);
+		font-weight: 700;
+		line-height: 1.35;
+		text-align: center;
+		text-decoration: none;
+		transition: background-color 0.2s ease, color 0.2s ease;
+	}
+	.home-card-link:hover {
+		background-color: var(--card-accent);
 		color: #fff;
 	}
 	.info-koutek-heading {
