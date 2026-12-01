@@ -1,16 +1,15 @@
 <script lang="ts">
 	import "./app.css";
 	import "./banner.css";
-	import { navigating, page } from "$app/state";
+	import { page } from "$app/state";
 	import { browser } from "$app/environment";
 	import { cubicOut } from "svelte/easing";
 	import { prefersReducedMotion } from "svelte/motion";
 	import { fade, fly } from "svelte/transition";
 	import GDPR from "$lib/gdpr/Gdpr.svelte";
-	import { invalidate } from "$app/navigation";
+	import { beforeNavigate, invalidate } from "$app/navigation";
 	import { onMount } from "svelte";
 	import Header from "$lib/component/Header.svelte";
-	import Spin from "$lib/component/Spin.svelte";
 	import Footer from "$lib/component/Footer.svelte";
 	import { injectSpeedInsights } from "@vercel/speed-insights/sveltekit";
 	import { cookieStore } from '$lib/stores/cookieStore';
@@ -115,12 +114,24 @@
 	});
 	let documentDescription = $derived(pageDescription || seoSettings?.metaDescription || "");
 	let appearanceSettings = $derived(data.settings?.appearance);
-	let logoSrc = $derived(
-		typeof appearanceSettings?.logo === "string" && appearanceSettings.logo
-			? appearanceSettings.logo
-			: "/srdce.png"
-	);
-	let pageLoading = $derived(navigating.to != null && navigating.willUnload !== true);
+	let pageLoading = $state(false);
+	let loadingToken = 0;
+
+	beforeNavigate((nav) => {
+		if (nav.willUnload) return;
+
+		const token = ++loadingToken;
+		pageLoading = true;
+		const started = Date.now();
+
+		nav.complete.finally(() => {
+			const minimum = prefersReducedMotion.current ? 0 : 700;
+			const remaining = Math.max(0, minimum - (Date.now() - started));
+			setTimeout(() => {
+				if (token === loadingToken) pageLoading = false;
+			}, remaining);
+		});
+	});
 	let brand = $derived.by(() => {
 		const colors = appearanceSettings?.brandColors;
 		return brandScale(colors?.fill, colors?.line);
@@ -278,8 +289,12 @@
 		</div>
 	{/key}
 	{#if pageLoading}
-		<div class="page-stage page-loading z-10 flex min-h-[60vh] items-center justify-center bg-white" role="status">
-			<Spin class="h-12 w-12" src={logoSrc} />
+		<div class="page-stage page-loading" role="status">
+			<span class="page-dots" aria-hidden="true">
+				<span></span>
+				<span></span>
+				<span></span>
+			</span>
 			<span class="sr-only">Načítá se stránka</span>
 		</div>
 	{/if}
@@ -341,18 +356,62 @@
 	}
 
 	.page-loading {
-		animation: page-loading-in 0s linear 120ms forwards;
-		opacity: 0;
+		position: fixed;
+		z-index: 30;
+		top: 3rem;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: #fff;
 	}
 
-	@keyframes page-loading-in {
-		to {
+	@media (min-width: 640px) {
+		.page-loading {
+			top: 4rem;
+		}
+	}
+
+	.page-dots {
+		display: flex;
+		gap: 0.6rem;
+	}
+
+	.page-dots span {
+		width: 0.7rem;
+		height: 0.7rem;
+		border-radius: 999px;
+		background: var(--brand-800, #166534);
+		opacity: 0.28;
+		animation: page-dot 0.9s ease-in-out infinite;
+	}
+
+	.page-dots span:nth-child(2) {
+		animation-delay: 0.15s;
+	}
+
+	.page-dots span:nth-child(3) {
+		animation-delay: 0.3s;
+	}
+
+	@keyframes page-dot {
+		0%,
+		70%,
+		100% {
+			opacity: 0.28;
+			transform: none;
+		}
+
+		35% {
 			opacity: 1;
+			transform: translateY(-0.35rem);
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.page-loading {
+		.page-dots span {
 			animation: none;
 			opacity: 1;
 		}
