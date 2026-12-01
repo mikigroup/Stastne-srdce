@@ -535,7 +535,6 @@
 								aria-invalid={invalid(fieldErrors.delivery_method)}
 								aria-describedby={describedBy("delivery_method", fieldErrors.delivery_method)}
 							>
-								<option value="">Vyberte způsob dodání</option>
 								{#each deliveryMethodOptionsList as option (option.value)}
 									<option value={option.value}>{option.label}</option>
 								{/each}

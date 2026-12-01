@@ -1,7 +1,7 @@
 <script lang="ts">
 	import "./app.css";
 	import "./banner.css";
-	import { page } from "$app/state";
+	import { navigating, page } from "$app/state";
 	import { browser } from "$app/environment";
 	import { cubicOut } from "svelte/easing";
 	import { prefersReducedMotion } from "svelte/motion";
@@ -10,6 +10,7 @@
 	import { invalidate } from "$app/navigation";
 	import { onMount } from "svelte";
 	import Header from "$lib/component/Header.svelte";
+	import Spin from "$lib/component/Spin.svelte";
 	import Footer from "$lib/component/Footer.svelte";
 	import { injectSpeedInsights } from "@vercel/speed-insights/sveltekit";
 	import { cookieStore } from '$lib/stores/cookieStore';
@@ -114,6 +115,12 @@
 	});
 	let documentDescription = $derived(pageDescription || seoSettings?.metaDescription || "");
 	let appearanceSettings = $derived(data.settings?.appearance);
+	let logoSrc = $derived(
+		typeof appearanceSettings?.logo === "string" && appearanceSettings.logo
+			? appearanceSettings.logo
+			: "/srdce.png"
+	);
+	let pageLoading = $derived(navigating.to != null && navigating.willUnload !== true);
 	let brand = $derived.by(() => {
 		const colors = appearanceSettings?.brandColors;
 		return brandScale(colors?.fill, colors?.line);
@@ -264,12 +271,18 @@
 
 <Header {data} />
 
-<main class="pt-12 sm:pt-16">
+<main class="pt-12 sm:pt-16" aria-busy={pageLoading}>
 	{#key page.url.pathname}
 		<div class="page-stage" in:fly={pageEnter} out:fade={pageLeave} onoutrostart={hideLeavingPage}>
 			{@render children?.()}
 		</div>
 	{/key}
+	{#if pageLoading}
+		<div class="page-stage page-loading z-10 flex min-h-[60vh] items-center justify-center bg-white" role="status">
+			<Spin class="h-12 w-12" src={logoSrc} />
+			<span class="sr-only">Načítá se stránka</span>
+		</div>
+	{/if}
 </main>
 
 {#if showRegistrationBanner}
@@ -325,5 +338,23 @@
 		grid-area: 1 / 1;
 		min-width: 0;
 		background-color: #fff;
+	}
+
+	.page-loading {
+		animation: page-loading-in 0s linear 120ms forwards;
+		opacity: 0;
+	}
+
+	@keyframes page-loading-in {
+		to {
+			opacity: 1;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.page-loading {
+			animation: none;
+			opacity: 1;
+		}
 	}
 </style>

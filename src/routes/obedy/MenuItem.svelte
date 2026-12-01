@@ -72,13 +72,13 @@
 </script>
 
 <div class="p-1.5 my-2 border rounded-lg bg-stone-100 border-gray-500 sm:p-2 sm:my-3">
-	<div class="py-1 bg-green-800 rounded-lg shadow-md sm:mt-5 sm:py-3">
+	<div class="py-1 bg-green-800 rounded-lg shadow-md sm:mt-5 sm:py-1.5">
 		<p class="pl-3 text-base font-bold tracking-tight text-gray-200 sm:text-2xl">
 			{formatDate(menu.date)}
 		</p>
 	</div>
 
-	<div class="my-2 border border-gray-400 rounded-lg shadow-md sm:my-3 md:p-8">
+	<div class="mb-2 border border-gray-400 rounded-lg shadow-md sm:mb-3 md:p-8">
 		<p class="p-2 text-sm sm:text-lg">Polévka</p>
 		<div class="mx-2 mb-2 p-2.5 border rounded-2xl border-gray-400 bg-white sm:m-0 sm:p-5">
 			<p class="text-sm leading-snug sm:p-2 sm:text-lg sm:leading-normal">{menu.soup}</p>
@@ -97,7 +97,7 @@
 				{const quantity = $derived(quantityFor(variant.id))}
 				<div
 					class={[
-						"mx-2 mb-2 rounded-2xl border p-3 sm:mx-0 sm:mb-4 sm:p-5",
+						"mx-2 rounded-2xl border p-3 sm:mx-0 sm:p-5",
 						quantity > 0 ? "border-green-700 bg-green-50" : "border-gray-400 bg-white"
 					]}
 					animate:flip={{ duration: motion ? 420 : 0, easing: cubicOut }}
