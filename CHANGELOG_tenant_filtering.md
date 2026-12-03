@@ -1,5 +1,9 @@
 # Changelog - Implementace Tenant ID filtrace
 
+Historický záznam úprav filtrace. Není to popis dnešní architektury.
+
+Administrační soubory uvedené níže (`src/routes/admin/**`) v tomto repozitáři už nejsou. Správa je na `app.malyleo.cz`. Tenant tohoto webu je pevné `PUBLIC_TENANT`, viz [README_multi_tenant.md](README_multi_tenant.md).
+
 ## Přehled změn
 Implementovali jsme tenant ID filtraci napříč celou aplikací pro multitenant architekturu.
 

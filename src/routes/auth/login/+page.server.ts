@@ -1,4 +1,5 @@
 import { fail, redirect } from "@sveltejs/kit";
+import { reactivateAccountAfterLogin } from "@malyleo/eshop-auth";
 import type { Actions, PageServerLoad } from "./$types";
 import { sendAccountReactivationEmail } from '$lib/services/gdprEmailService';
 import { ROUTES } from "$lib/constants/routes";
@@ -57,64 +58,22 @@ export const actions: Actions = {
 		}
 
 		if (data.user) {
-			// 🔧 KROK 2: Po úspěšném loginem reaktivovat suspended účet
 			try {
-				
-				const { data: profile, error: profileError } = await supabase
-					.from('profiles')
-					.select('id, email, account_suspended, data_deletion_requested, data_deletion_token, data_deletion_scheduled, first_name, last_name, registration_status')
-					.eq('id', data.user.id)
-					.single();
-
-				if (!profileError && profile) {
-					const isAccountSuspended = profile.account_suspended === true || String(profile.account_suspended) === 'true';
-					const isDeletionRequested = profile.data_deletion_requested === true || String(profile.data_deletion_requested) === 'true';
-
-					// Pokud je účet suspended kvůli deletion request, reaktivovat PO loginem
-					if (isAccountSuspended && isDeletionRequested) {
-
-						// Zkontrolovat, jestli je stále v grace period (30 dní)
-						const deletionScheduled = profile.data_deletion_scheduled ? new Date(profile.data_deletion_scheduled) : null;
-						const now = new Date();
-
-						if (deletionScheduled && now < deletionScheduled) {
-							// Stále v grace period - reaktivovat účet PO loginem
-							const { error: updateError } = await supabase
-								.from('profiles')
-								.update({
-									account_suspended: false,
-									data_deletion_requested: false,
-									data_deletion_date: null,
-									data_deletion_scheduled: null,
-									data_deletion_token: null,
-									updated_at: new Date().toISOString()
-								})
-								.eq('id', profile.id);
-
-							if (!updateError) {
-
-								// Poslat potvrzovací email o reaktivaci
-								try {
-									await sendAccountReactivationEmail({
-										email: profile.email || data.user.email!,
-										firstName: profile.first_name || 'Vážený',
-										lastName: profile.last_name || 'zákazníku',
-										baseUrl: url.origin
-									});
-								} catch (emailError) {
-									console.error('⚠️ [LOGIN] Failed to send reactivation email:', emailError);
-									// Pokračovat i když email selže
-								}
-							} else {
-								console.error('❌ [LOGIN] Failed to post-reactivate account:', updateError);
-							}
-						} else {
-						}
+				const reactivation = await reactivateAccountAfterLogin(supabase, data.user.id);
+				if (reactivation.reactivated) {
+					try {
+						await sendAccountReactivationEmail({
+							email: reactivation.email || data.user.email!,
+							firstName: reactivation.firstName,
+							lastName: reactivation.lastName,
+							baseUrl: url.origin
+						});
+					} catch (emailError) {
+						console.error('⚠️ [LOGIN] Failed to send reactivation email:', emailError);
 					}
 				}
 			} catch (postReactivationError) {
 				console.error('❌ [LOGIN] Error in post-reactivation process:', postReactivationError);
-				// Pokračovat v normálním flow i když post-reaktivace selže
 			}
 
 			// 🔧 KROK 3: Zkontrolovat registration_status a přesměrovat podle potřeby

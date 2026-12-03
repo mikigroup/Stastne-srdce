@@ -3,13 +3,19 @@ import type { Profile } from "$lib/types/profile";
 import { getPublicSettings } from "$lib/services/siteSettingsService";
 import { getDefaultSettings } from "$lib/constants/defaultSettings";
 import type { AuthUser } from "$lib/types/auth";
+import { runRegistrationGuard } from "@malyleo/eshop-auth";
+import { getRegistrationStatus } from "$lib/services/registrationStatusService";
 
 function publicUser(user: AuthUser | null): AuthUser | null {
 	if (!user) return null;
 	return { id: user.id, email: user.email };
 }
 
-export const load: LayoutServerLoad = async ({ locals: { session, user, supabase } }) => {
+export const load: LayoutServerLoad = async ({ url, locals }) => {
+	const { session, user, supabase } = locals;
+	await runRegistrationGuard(url, locals, {
+		getRegistrationStatus: (client, userId, email) => getRegistrationStatus(client, userId, email)
+	});
 	const publicSessionUser = publicUser(user ?? session?.user ?? null);
 
 	const publicSettings = await getPublicSettings([

@@ -1,15 +1,15 @@
 import type { TypedSupabaseClient } from "$lib/supabase";
 import type { Database } from "$lib/types/database.types";
-import type { AuthResult, AuthSession, AuthUser } from "$lib/types/auth";
+import type { EshopAuthResult, EshopAuthSession, EshopAuthUser } from "@malyleo/eshop-hooks";
 import type { AllSettings, GeneralSettings, BusinessSettings, ContactSettings, DeliverySettings, EmailSettings, IntegrationsSettings, LoyaltySettings, NotificationSettings, OrdersSettings, ProductsSettings, SeoSettings, SocialSettings } from "$lib/types/siteSettings";
 
 declare global {
 	namespace App {
 		interface Locals {
 			supabase: TypedSupabaseClient;
-			safeGetSession: () => Promise<AuthResult>;
-			session: AuthSession | null;
-			user: AuthUser | null;
+			safeGetSession: () => Promise<EshopAuthResult>;
+			session: EshopAuthSession | null;
+			user: EshopAuthUser | null;
 			accountDeletionPending?: boolean;
 			registrationRedirect?: boolean;
 			cartItems: Array<{
@@ -28,8 +28,8 @@ declare global {
 		}
 
 		interface PageData {
-			session: AuthSession | null;
-			user: AuthUser | null;
+			session: EshopAuthSession | null;
+			user: EshopAuthUser | null;
 		}
 
 		interface ImportMetaEnv {

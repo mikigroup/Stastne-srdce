@@ -22,6 +22,13 @@ export default defineConfig(async () => {
 		: [];
 
 	return {
+		ssr: {
+			noExternal: [
+				"@malyleo/eshop-core",
+				"@malyleo/eshop-hooks",
+				"@malyleo/eshop-auth"
+			]
+		},
 		plugins: [
 			// Sentry plugin pouze když je dostupný auth token
 			...sentryPlugins,

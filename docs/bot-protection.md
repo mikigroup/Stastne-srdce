@@ -142,10 +142,7 @@ dic: "WohzbGUOHJhUALjd" ❌ (očekáváno: CZ + 8-10 číslic)
 
 ## Logování
 
-Všechny detekce botů se logují do konzole s prefixy:
-- `⚠️ [CUSTOMER SIGNUP]` - Customer signup
-- `⚠️ [ADMIN SIGNUP]` - Admin signup
-- `⚠️ [SIGNUP COMPLETE]` - Dokončení profilu
+Detekce botů se loguje v customer signup a při dokončení profilu. Administrátorská registrace v tomto webu není, prefix `[ADMIN SIGNUP]` se tu nepoužívá.
 
 **Příklad logu:**
 ```

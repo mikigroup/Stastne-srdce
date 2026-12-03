@@ -5,22 +5,25 @@
 > eshop **sdílí jednu Supabase databázi**. Eshop vytváří objednávky přímo do této DB,
 > proto ho zásadně ovlivnily bezpečnostní (RLS) migrace z června 2026.
 >
-> **Datum:** 2026-06-14 · **Zdroj:** repozitář `app.malyleo.cz`
+> **Datum podkladu z admin aplikace:** 2026-06-14. **Kód eshopu sladěný:** 2026-12-03.
+> **Zdroj DB změn:** repozitář `app.malyleo.cz`
 > **Sdílená DB:** Supabase projekt „APP Maly Leo" (`orgshebezwfizhmlmeum`, eu-central-1, PostgreSQL 14.1)
 
 ---
 
 ## 0. TL;DR — co musí eshop udělat / ověřit
 
-1. **Checkout objednávek funguje** přes RPC `create_order_with_items1` voláné jako `authenticated`.
-   Po bezpečnostní fázi 2 byl grant odebrán, fáze **4d** ho vrátila. Pokud eshop hlásí
-   `permission denied for function` → není nasazená migrace `20260613_sec_phase4d_fix_order_rpc_grant.sql`.
-2. **Tenant context** (`set_tenant_context` / `get_current_tenant_id`) voláný přes **anon** klienta
-   v `hooks.server.ts` — vrácen migrací fáze **4e**.
+1. **Checkout** jde přes `placeCustomerOrder` z `@malyleo/eshop-core`. Ta funkce volá
+   `create_order_with_items1` jako přihlášený zákazník. Grant vrátila fáze **4d**.
+   Hláška `permission denied for function` znamená, že migrace
+   `20260613_sec_phase4d_fix_order_rpc_grant.sql` není nasazená.
+2. **Tenant** je pevné `PUBLIC_TENANT`. `createEshopHandle` na requestu volá `set_tenant_context`.
+   Grant pro anon vrátila fáze **4e**.
 3. **Veřejné čtení** `site_settings`, menu grafu a `texts` pro anon — fáze **4b** a **4c**.
-4. **Tajné klíče platební brány NEUKLÁDAT do `site_settings.payment`** — anon ho čte.
-5. Notifikace o nové objednávce běží **automaticky** přes Database Webhook → edge funkci
-   `notify-order-created` → `/api/order-notification` (řeší admin app, eshop nic nevolá).
+4. **Tajné klíče platební brány nepatří do `site_settings.payment`** — anon ho čte.
+5. Zákaznický e-mail po objednávce posílá tento web. Insert do `orders` zároveň spouští
+   webhook „Email Notification - New Order“ směrem na `app.malyleo.cz`. Eshop ten webhook nevolá.
+   V definici triggeru nemá zůstat service role klíč; jeho rotace je provozní krok v administraci.
 
 ---
 
@@ -51,38 +54,27 @@ tabulce `tenant_members`.
 
 ## 2. Integrační kontrakt eshopu se sdílenou DB
 
-### 2.1 Vytvoření objednávky — RPC `create_order_with_items1`
+### 2.1 Vytvoření objednávky — `placeCustomerOrder`
 
-Eshop volá tuto funkci jako **přihlášený (authenticated) zákazník** při checkoutu:
+Košík (`src/routes/kosik/+page.server.ts`) volá `placeCustomerOrder` z `@malyleo/eshop-core`.
+Hostovské objednávky jsou vypnuté. Modul pak jako přihlášený zákazník volá `create_order_with_items1`.
 
-```ts
-const { data, error } = await supabase.rpc('create_order_with_items1', {
-  p_user_id: user.id,
-  p_created_at: new Date().toISOString(),
-  p_date: deliveryDate,
-  p_customer_first_name: '...',
-  p_customer_last_name: '...',
-  p_customer_street: '...',
-  p_customer_street_number: '...',
-  p_customer_city: '...',
-  p_customer_zip_code: '...',
-  p_customer_telephone: '...',
-  p_customer_email: '...',
-  p_note: '...',
-  p_total_pieces: 3,
-  p_total_price: 450,
-  p_currency: 'CZK',
-  p_pay_state: false,
-  p_shipping_method: 'delivery',
-  p_tenant_id: PUBLIC_TENANT_ID,
-  p_order_items: [ /* order_item_input[] */ ]
-});
-```
+Před RPC platí:
 
-- Funkce je `SECURITY DEFINER` → běží jako owner, **obchází RLS** na `orders`/`order_items`.
-- Generuje číslo objednávky přes `generate_order_number1(p_tenant_id)` (MAX+1 v rámci tenanta).
-- Souběh je krytý unique constraintem `orders_order_number_tenant_unique (order_number, tenant_id)`.
-  Při vzácném souběhu může druhý insert selhat → doporučen **retry na straně eshopu**.
+- profil musí mít kód `delivery_method` (žádný fallback na `own` ani na text „Rozvoz“)
+- cena dopravy se bere podle kódu nebo názvu metody; práh zdarma platí jen když je větší než 0
+- `p_total_price` je součet jídel plus tato doprava
+- kapacita se kontroluje jen při `inventory.enabled` a `salesLimits.sellWithoutStockLimit === false`
+- po insertu, když je doprava větší než 0, se volá `snapshot_order_shipping_price`
+
+`update_order_items` v administraci skládá celkovou cenu jako položky plus `shipping_price`. Bez snímku by úprava položek dopravu zahodila, nebo ji započítala dvakrát.
+
+- Funkce je `SECURITY DEFINER` a běží jako owner, takže obchází RLS na `orders` a `order_items`.
+- Ověří `auth.uid()` a členství přes `app_current_user_tenants()`.
+- Číslo skládá `generate_order_number1(p_tenant_id)`.
+- Souběh kryje unique constraint `orders_order_number_tenant_unique (order_number, tenant_id)`.
+- Z profilu a `site_settings.business` zapíše firmu, dodací adresu, platbu a DPH.
+- Potvrzovací e-mail zákazníkovi skládá tento web až po úspěšném návratu z modulu.
 
 #### Typ položky objednávky `order_item_input`
 
@@ -98,17 +90,14 @@ CREATE TYPE public.order_item_input AS (
 > a `generate_order_number` i `generate_order_number1`. Eshop používá **verze s „1"** (tenant-aware).
 > Verze bez „1" jsou legacy a jsou kandidáti na `DROP` (viz `20260613_rpc_cleanup_notes.sql`).
 
-### 2.2 Tenant context (legacy, ale stále vyžadováno)
+### 2.2 Tenant context
 
-Eshop v `hooks.server.ts` volá přes **anon** klienta pro každý nepřihlášený request:
+`src/hooks.server.ts` je obal nad `createEshopHandle` s `resolveTenant: { tenantId: PUBLIC_TENANT }`.
+Hook na requestu zavolá `set_tenant_context` na uživatelském klientovi (anon klíč plus cookies session).
 
-```ts
-await supabase.rpc('set_tenant_context', { tenant_id: PUBLIC_TENANT_ID });
-```
-
-- Funkce jen nastavuje transakční GUC `app.current_tenant_id`.
-- **Nová RLS tuto GUC nepoužívá** (filtruje přes `auth.uid()`), takže jde o legacy zbytek.
-  Přesto musí mít anon `EXECUTE` grant, jinak hook hází chybu → fáze **4e** ho vrací.
+- Funkce nastavuje transakční GUC `app.current_tenant_id`.
+- RLS od června 2026 filtruje přes `auth.uid()` a `tenant_members`, tuto GUC nepoužívá.
+- Anon přesto potřebuje `EXECUTE`, jinak hook skončí chybou. Grant vrací fáze **4e**.
 
 ### 2.3 Veřejné čtení dat (anon klíč)
 
@@ -125,17 +114,12 @@ Po přepisu RLS smí anon číst jen vybrané věci:
 
 ### 2.4 Notifikace o nové objednávce
 
-Po `INSERT` do `orders` se notifikace řeší **automaticky** (eshop nic nevolá):
+Po úspěšném `placeCustomerOrder` pošle tento web zákazníkovi vlastní HTML (`orderConfirmEmailTemplate`).
 
-```
-INSERT do orders
-  → Supabase Database Webhook "Email Notification - New Order"
-    → edge funkce notify-order-created (proxy)
-      → POST /api/order-notification (admin app)
-        → odeslání e-mailu dle site_settings.orders.notificationEmail
-```
-
-Podmínky odeslání: `site_settings.orders.sendOrderConfirmation = true` a vyplněný `notificationEmail`.
+Insert do `orders` zároveň spustí webhook „Email Notification - New Order“ na `app.malyleo.cz`.
+Eshop ho nevolá. Napojení na straně administrace (edge funkce `notify-order-created`,
+`/api/order-notification`, `notificationEmail`) zůstává v repozitáři `app.malyleo.cz`.
+Do definice triggeru nepatří service role klíč.
 
 ---
 
@@ -156,10 +140,13 @@ customer_*          text                 -- jméno, adresa, telefon, email záka
 delivery_*          text                 -- doručovací údaje
 pay_method          text
 pay_state           boolean
-shipping_method     text
+shipping_method     text                 -- kód z profiles.delivery_method
+shipping_price      numeric              -- snímek snapshot_order_shipping_price
 note                text
 total_pieces        bigint
-total_price         bigint
+total_price         bigint               -- jídla + shipping_price při vytvoření
+vat_mode            text                 -- ze site_settings.business
+vat_rate            numeric
 currency            text
 fakturoid_data      jsonb                -- data faktury z Fakturoidu
 deleted             boolean NOT NULL DEFAULT false   -- soft-delete (přidáno 13.6.)
@@ -247,10 +234,11 @@ WHERE tm.user_id = auth.uid()
 - `PRIVATE_REGISTER_TENANT_SECRET` — registrace tenantů (fail-closed)
 
 ### Eshop (tento projekt)
-- `PUBLIC_SUPABASE_URL` — sdílená Supabase instance
-- `PUBLIC_SUPABASE_ANON_KEY` — anon klíč
-- `PUBLIC_TENANT` (UUID tenanta „Šťastné srdce") — pro `set_tenant_context` a filtraci dat
-- Authenticated session zákazníka pro checkout (RPC `create_order_with_items1`)
+- `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY` — sdílená Supabase instance
+- `PUBLIC_TENANT` — pevné UUID tenanta Šťastné srdce pro hook, filtraci a checkout
+- `PRIVATE_SBUrl`, `PRIVATE_ServiceKey` — service role pro načtení tenanta a založení profilu
+- Session zákazníka pro `placeCustomerOrder` → `create_order_with_items1`
+- Typy databáze: `export type { Database, Json } from "@malyleo/eshop-core"`
 
 ---
 
